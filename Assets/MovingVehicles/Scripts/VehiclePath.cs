@@ -35,6 +35,11 @@ namespace MovingVehicles
         [Tooltip("How far after the last waypoint vehicles are destroyed (should be off-screen).")]
         public float despawnLeadDistance = 6f;
 
+        [Header("Corner Smoothing")]
+        [Tooltip("Heading is taken from the chord between points this far behind and ahead (m). " +
+                 "0 = old behaviour (heading snaps at every waypoint). Larger = rounder turns.")]
+        public float headingSmoothing = 3f;
+
         [Header("Gizmos")]
         public Color pathColor  = new Color(0.2f, 0.9f, 0.9f);
         public float  nodeRadius = 0.5f;
@@ -103,6 +108,27 @@ namespace MovingVehicles
         /// Returns false if the path has fewer than 2 waypoints.
         /// </summary>
         public bool Sample(float distance, out Vector3 position, out Quaternion rotation)
+        {
+            if (!SampleRaw(distance, out position, out rotation)) return false;
+            if (headingSmoothing > 0.01f)
+            {
+                Vector3 a, b; Quaternion q;
+                SampleRaw(distance - headingSmoothing, out a, out q);
+                SampleRaw(distance + headingSmoothing, out b, out q);
+                Vector3 chord = b - a; chord.y = 0f;   // heading follows the ground plane; pitch kept from the segment
+                if (chord.sqrMagnitude > 1e-6f)
+                {
+                    Vector3 fwd = rotation * Vector3.forward;
+                    Vector3 flat = new Vector3(fwd.x, 0f, fwd.z);
+                    float pitchY = flat.sqrMagnitude > 1e-6f ? fwd.y / flat.magnitude : 0f;
+                    Vector3 h = chord.normalized;
+                    rotation = Quaternion.LookRotation(new Vector3(h.x, pitchY, h.z).normalized);
+                }
+            }
+            return true;
+        }
+
+        private bool SampleRaw(float distance, out Vector3 position, out Quaternion rotation)
         {
             EnsureReady();
 
