@@ -451,12 +451,15 @@ namespace MovingVehicles
         {
             const float fine = 0.75f;
             float c = Mathf.Min(coarse, 6f);
-            Vector3 p; Quaternion r0, r1, r2;
+            Vector3 p; Quaternion r0, r1, r2, r3;
+            float look = path.headingSmoothing;               // the heading starts to change this far before a turn
             path.Sample(d, out p, out r0);
             path.Sample(d + c * 0.5f, out p, out r1);
             path.Sample(d + c, out p, out r2);
+            path.Sample(d + c + look, out p, out r3);           // look past the step so a turn entry is not skipped
             Vector3 f0 = Flat(r0);
             float turn = Mathf.Max(Vector3.Angle(f0, Flat(r2)), 2f * Vector3.Angle(f0, Flat(r1)));   // degrees over 'c' m
+            turn = Mathf.Max(turn, Vector3.Angle(f0, Flat(r3)) * c / (c + look));
             if (turn < 0.4f) return c;
             return Mathf.Clamp(MaxKeyAngle * c / turn, Mathf.Min(fine, c), c);
         }
