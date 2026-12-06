@@ -313,7 +313,7 @@ namespace MovingVehicles
             float cycleTime    = fullDist / avgSpeed;
             float clipDuration = cycleTime + totalStop + 0.016f;   // same for every vehicle
 
-            // Sample approximately every 0.5 m (up to 200 keyframes)
+            // Sample every ~fullDist/200 m on straights, 0.75 m through turns (see AdaptiveStep)
             float sampleStep = Mathf.Max(0.5f, fullDist / 200f);
 
             // Build stop events in travel-distance space (lead + path-local dist)
@@ -348,7 +348,7 @@ namespace MovingVehicles
                                            0f, px, py, pz, qx, qy, qz, qw);
                 AppendSample(path, d, (d - startDist) / avgSpeed + stopAccA,
                              px, py, pz, qx, qy, qz, qw);
-                d += sampleStep;
+                d += AdaptiveStep(path, d, sampleStep);
             }
 
             // Stops between last regular sample and fullDist
@@ -378,7 +378,7 @@ namespace MovingVehicles
                                                tTeleport, px, py, pz, qx, qy, qz, qw);
                     AppendSample(path, bd, tTeleport + bd / avgSpeed + stopAccB,
                                  px, py, pz, qx, qy, qz, qw);
-                    bd += sampleStep;
+                    bd += AdaptiveStep(path, bd, sampleStep);
                 }
 
                 // Stops between last regular sample and startDist
@@ -441,6 +441,21 @@ namespace MovingVehicles
         }
 
         // Returns the index of the first waypoint with travel distance >= d.
+        // Keyframe spacing: fine (0.75 m) wherever the heading is changing, coarse on straights.
+        // A fixed coarse step turns every corner into a single straight chamfer, because the
+        // clip curves are linear.
+        private static float AdaptiveStep(VehiclePath path, float d, float coarse)
+        {
+            const float fine = 0.75f;
+            float c = Mathf.Min(coarse, 6f);
+            Vector3 p; Quaternion r0, r1, r2;
+            path.Sample(d, out p, out r0);
+            path.Sample(d + c * 0.5f, out p, out r1);
+            path.Sample(d + c, out p, out r2);
+            if (Quaternion.Angle(r0, r1) > 0.4f || Quaternion.Angle(r0, r2) > 0.4f) return fine;
+            return c;
+        }
+
         private static int FirstWpAtOrAfter(float[] wpTravelDists, float d)
         {
             for (int i = 0; i < wpTravelDists.Length; i++)
