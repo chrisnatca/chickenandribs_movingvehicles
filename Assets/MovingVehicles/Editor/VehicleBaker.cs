@@ -452,7 +452,7 @@ namespace MovingVehicles
             path.Sample(d, out p, out r0);
             path.Sample(d + c * 0.5f, out p, out r1);
             path.Sample(d + c, out p, out r2);
-            if (Quaternion.Angle(r0, r1) > 0.4f || Quaternion.Angle(r0, r2) > 0.4f) return fine;
+            if (Quaternion.Angle(r0, r1) > 0.4f || Quaternion.Angle(r0, r2) > 0.4f) return Mathf.Min(fine, c);
             return c;
         }
 
