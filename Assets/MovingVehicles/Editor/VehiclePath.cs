@@ -53,6 +53,7 @@ namespace MovingVehicles
         private float[]     _waypointDists;   // path-local cumulative distance at each waypoint
         private float[]     _stopDurations;   // parallel to _waypoints; 0 if no WaypointStop
         private float       _totalStopTime;
+        private float[]     _stopPathDists;   // path-local distance of each waypoint that has a stop
         private bool        _ready;
 
         // ---------------------------------------------------------------
@@ -133,6 +134,22 @@ namespace MovingVehicles
                         float pitchY = fwd.y / flat.magnitude;
                         rotation = Quaternion.LookRotation(new Vector3(h.x, pitchY, h.z).normalized);
                     }
+                }
+            }
+            // A vehicle waiting at a WaypointStop is sampled exactly on the waypoint, where the smoothed
+            // heading would be the mid-turn chord. Ease back to the incoming segment heading near stops,
+            // so a stopped vehicle faces along the road it arrived on and turns as it departs.
+            if (headingSmoothing > 0.01f && _stopPathDists != null)
+            {
+                float dl = distance - spawnLeadDistance;
+                for (int k = 0; k < _stopPathDists.Length; k++)
+                {
+                    float dd = Mathf.Abs(dl - _stopPathDists[k]);
+                    if (dd >= headingSmoothing) continue;
+                    Vector3 sp; Quaternion sr;
+                    SampleRaw(spawnLeadDistance + _stopPathDists[k], out sp, out sr);   // incoming segment heading
+                    rotation = Quaternion.Slerp(sr, rotation, dd / headingSmoothing);
+                    break;
                 }
             }
             return true;
@@ -256,6 +273,11 @@ namespace MovingVehicles
                 _stopDurations[i] = (stop != null) ? Mathf.Max(0f, stop.stopDuration) : 0f;
                 _totalStopTime   += _stopDurations[i];
             }
+
+            var stops = new List<float>();
+            for (int i = 0; i < _waypoints.Length; i++)
+                if (_stopDurations[i] > 0f) stops.Add(_waypointDists[i]);
+            _stopPathDists = stops.ToArray();
 
             _ready = true;
         }
