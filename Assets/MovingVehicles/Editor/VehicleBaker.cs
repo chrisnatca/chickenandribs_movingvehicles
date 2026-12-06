@@ -313,7 +313,7 @@ namespace MovingVehicles
             float cycleTime    = fullDist / avgSpeed;
             float clipDuration = cycleTime + totalStop + 0.016f;   // same for every vehicle
 
-            // Sample every ~fullDist/200 m on straights, 0.75 m through turns (see AdaptiveStep)
+            // Sample every min(max(0.5, fullDist/200), 6) m on straights, finer through turns (see AdaptiveStep)
             float sampleStep = Mathf.Max(0.5f, fullDist / 200f);
 
             // Build stop events in travel-distance space (lead + path-local dist)
