@@ -116,7 +116,7 @@ namespace MovingVehicles
                 Vector3 a, b; Quaternion q;
                 SampleRaw(distance - headingSmoothing, out a, out q);
                 SampleRaw(distance + headingSmoothing, out b, out q);
-                Vector3 chord = b - a; chord.y = 0f;   // heading follows the ground plane; pitch kept from the segment
+                Vector3 chord = b - a; chord.y = 0f;   // flat chord for the heading; the rise (b.y - a.y) gives the pitch below
                 Vector3 fwd = rotation * Vector3.forward;
                 Vector3 flat = new Vector3(fwd.x, 0f, fwd.z);
                 if (flat.sqrMagnitude > 1e-6f && chord.sqrMagnitude > 1e-8f)
@@ -131,7 +131,9 @@ namespace MovingVehicles
                     if (h.sqrMagnitude > 1e-6f)
                     {
                         h.Normalize();
-                        float pitchY = fwd.y / flat.magnitude;
+                        // pitch comes from the same chord (rise over run), so it eases through grade changes too
+                        float rawPitch = fwd.y / flat.magnitude;
+                        float pitchY = Mathf.Lerp(rawPitch, (b.y - a.y) / chord.magnitude, w);
                         rotation = Quaternion.LookRotation(new Vector3(h.x, pitchY, h.z).normalized);
                     }
                 }
