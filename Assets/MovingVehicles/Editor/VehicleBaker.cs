@@ -440,10 +440,13 @@ namespace MovingVehicles
             return stopAcc;
         }
 
-        // Returns the index of the first waypoint with travel distance >= d.
-        // Keyframe spacing: fine (0.75 m) wherever the heading is changing, coarse on straights.
-        // A fixed coarse step turns every corner into a single straight chamfer, because the
-        // clip curves are linear.
+        // Keyframe spacing along the path. The clip curves are linear, so a coarse fixed step turns
+        // every corner into one straight chamfer. Instead the step follows the HEADING change
+        // (forward vector flattened to XZ, so hills do not matter): never more than MaxKeyAngle
+        // degrees of turn between two keys, never finer than 0.75 m, never coarser than 'coarse'.
+        // Straights keep the coarse step, gentle curves get a few metres, tight corners 0.75 m.
+        private const float MaxKeyAngle = 3f;
+
         private static float AdaptiveStep(VehiclePath path, float d, float coarse)
         {
             const float fine = 0.75f;
@@ -452,10 +455,19 @@ namespace MovingVehicles
             path.Sample(d, out p, out r0);
             path.Sample(d + c * 0.5f, out p, out r1);
             path.Sample(d + c, out p, out r2);
-            if (Quaternion.Angle(r0, r1) > 0.4f || Quaternion.Angle(r0, r2) > 0.4f) return Mathf.Min(fine, c);
-            return c;
+            Vector3 f0 = Flat(r0);
+            float turn = Mathf.Max(Vector3.Angle(f0, Flat(r2)), 2f * Vector3.Angle(f0, Flat(r1)));   // degrees over 'c' m
+            if (turn < 0.4f) return c;
+            return Mathf.Clamp(MaxKeyAngle * c / turn, Mathf.Min(fine, c), c);
         }
 
+        private static Vector3 Flat(Quaternion r)
+        {
+            Vector3 f = r * Vector3.forward; f.y = 0f;
+            return f.sqrMagnitude > 1e-8f ? f.normalized : Vector3.forward;
+        }
+
+        // Returns the index of the first waypoint with travel distance >= d.
         private static int FirstWpAtOrAfter(float[] wpTravelDists, float d)
         {
             for (int i = 0; i < wpTravelDists.Length; i++)
