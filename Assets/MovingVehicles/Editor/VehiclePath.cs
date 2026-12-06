@@ -116,13 +116,23 @@ namespace MovingVehicles
                 SampleRaw(distance - headingSmoothing, out a, out q);
                 SampleRaw(distance + headingSmoothing, out b, out q);
                 Vector3 chord = b - a; chord.y = 0f;   // heading follows the ground plane; pitch kept from the segment
-                if (chord.sqrMagnitude > 1e-6f)
+                Vector3 fwd = rotation * Vector3.forward;
+                Vector3 flat = new Vector3(fwd.x, 0f, fwd.z);
+                if (flat.sqrMagnitude > 1e-6f && chord.sqrMagnitude > 1e-8f)
                 {
-                    Vector3 fwd = rotation * Vector3.forward;
-                    Vector3 flat = new Vector3(fwd.x, 0f, fwd.z);
-                    float pitchY = flat.sqrMagnitude > 1e-6f ? fwd.y / flat.magnitude : 0f;
-                    Vector3 h = chord.normalized;
-                    rotation = Quaternion.LookRotation(new Vector3(h.x, pitchY, h.z).normalized);
+                    // On a hairpin the chord gets short and can point sideways or backwards, so trust it
+                    // fully only when it is at least half of its full length (2 * headingSmoothing),
+                    // fade to the raw segment heading below that, and ignore it if it points away from it.
+                    Vector3 rawDir = flat.normalized;
+                    float w = Mathf.Clamp01(chord.magnitude / headingSmoothing);   // chord.magnitude <= 2 * headingSmoothing
+                    if (Vector3.Dot(chord, rawDir) <= 0f) w = 0f;
+                    Vector3 h = chord.normalized * w + rawDir * (1f - w);
+                    if (h.sqrMagnitude > 1e-6f)
+                    {
+                        h.Normalize();
+                        float pitchY = fwd.y / flat.magnitude;
+                        rotation = Quaternion.LookRotation(new Vector3(h.x, pitchY, h.z).normalized);
+                    }
                 }
             }
             return true;
